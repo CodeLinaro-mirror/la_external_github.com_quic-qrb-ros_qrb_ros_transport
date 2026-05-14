@@ -1,84 +1,52 @@
 # QRB ROS Transport
 
-## Overview
+[qrb_ros_transport](https://github.com/qualcomm-qrb-ros/qrb_ros_transport) is a zero-copy ROS 2 message transport library for Qualcomm robotics platforms. It provides:
 
-[QRB ROS Transport](https://github.com/qualcomm-qrb-ros/qrb_ros_transport) is designed for zero-copy transporting ROS messages on Qualcomm robotics platforms.
+* Zero-copy intra-process communication based on [REP 2007](https://ros.org/reps/rep-2007.html), eliminating unnecessary data copies between ROS nodes.
+* Type adapters for common sensor message types, backed by DMA buffers from [lib_mem_dmabuf](https://github.com/qualcomm-qrb-ros/lib_mem_dmabuf).
+* Seamless conversion between custom transport types and standard ROS interfaces.
 
- It is implemented based on [REP 2007](https://ros.org/reps/rep-2007.html), which provides interfaces to define methods for serializing custom types and/or using those types in intra-process communication without conversion.
+## 🔎 Table of contents
+  * [Supported types](#-supported-types)
+  * [Supported targets](#-supported-targets)
+  * [Usage](#-usage)
+  * [Build from source](#-build-from-source)
+  * [License](#-license)
 
-## Getting Started
+## 📦 Supported types
 
-### Build
+The following table lists the currently supported types:
 
-For the Qualcomm QCLinux platform, we provide two ways to build this package.
+| QRB ROS Transport Type | ROS Interface |
+| ---------------------- | ------------- |
+| [qrb_ros::transport::type::Image](./qrb_ros_transport_image_type/include/qrb_ros_transport_image_type/image.hpp) | [sensor_msgs::msg::Image](https://github.com/ros2/common_interfaces/blob/rolling/sensor_msgs/msg/Image.msg) |
+| [qrb_ros::transport::type::PointCloud2](./qrb_ros_transport_point_cloud2_type/include/qrb_ros_transport_point_cloud2_type/point_cloud2.hpp) | [sensor_msgs::msg::PointCloud2](https://github.com/ros2/common_interfaces/blob/rolling/sensor_msgs/msg/PointCloud2.msg) |
 
-<details>
-<summary>On-Device Compilation with Docker</summary>
+## 🎯 Supported targets
 
-1. Set up the QCLinux Docker environment following the [QRB ROS Docker Setup](https://github.com/qualcomm-qrb-ros/qrb_ros_docker?tab=readme-ov-file#quickstart).
+- Qualcomm Dragonwing™ RB3 Gen2
+- Qualcomm Dragonwing™ IQ-9075 EVK
 
-2. Clone and build the source code:
+---
 
-    ```bash
-    git clone https://github.com/qualcomm-qrb-ros/lib_mem_dmabuf.git
-    git clone https://github.com/qualcomm-qrb-ros/qrb_ros_imu.git
-    git clone https://github.com/qualcomm-qrb-ros/qrb_ros_transport.git
+## 🚀 Usage
 
-    colcon build --packages-skip qrb_ros_transport_test
-    ```
+This section shows how to use `qrb_ros_transport` in your projects, using `qrb_ros::transport::type::Image` as an example.
 
-</details>
-
-<details><summary>Cross Compilation with QIRP SDK</summary>
-
-1. Set up the QIRP SDK environment: Refer to [QRB ROS Documents: Getting Started](https://qualcomm-qrb-ros.github.io/main/getting_started/environment_setup.html).
-
-2. Create a workspace and clone the source code:
-
-    ```bash
-    mkdir -p <qirp_decompressed_workspace>/qirp-sdk/ros_ws
-    cd <qirp_decompressed_workspace>/qirp-sdk/ros_ws
-
-    git clone https://github.com/qualcomm-qrb-ros/qrb_ros_transport.git
-    ```
-
-3. Build the source code with QIRP SDK:
-
-    ```bash
-    colcon build --merge-install --packages-skip qrb_ros_transport_test --cmake-args ${CMAKE_ARGS}
-    ```
-
-4. Install ROS package to device
-
-   ```bash
-   cd install
-   tar czvf qrb_ros_transport.tar.gz include lib share
-   scp qrb_ros_transport.tar.gz root@[ip-addr]:~
-   ssh root@[ip-addr]
-   (ssh) mount -o remount,rw /usr
-   (ssh) tar --no-same-owner -zxf ~/qrb_ros_transport.tar.gz -C /usr/
-   ```
-
-</details>
-
-### Usage
-
-This section shows how to use `qrb_ros_transport` in your projects, here take `qrb_ros::transport::type::Image` as an example.
-
-Add dependencies in your `package.xml`:
+Add the dependencies in your `package.xml`:
 
 ```xml
 <depend>qrb_ros_transport_image_type</depend>
 ```
 
-Use `ament_cmake_auto` to find dependencies in your `CMakeLists.txt`:
+Configure dependencies in your `CMakeLists.txt`:
 
 ```cmake
 find_package(ament_cmake_auto REQUIRED)
 ament_auto_find_build_dependencies()
 ```
 
-<details open><summary>Using adapted types in your ROS node</summary>
+Use the adapted type in your ROS node:
 
 ```c++
 #include "qrb_ros_transport_image_type/image.hpp"
@@ -90,41 +58,40 @@ msg->width = width;
 msg->height = height;
 msg->encoding = "nv12";
 
-// Allocate dmabuf for message
+// Allocate dmabuf for image data
 auto dmabuf = lib_mem_dmabuf::DmaBuffer::alloc(size, "/dev/dma_heap/system");
-// ... set data to dmabuf
+// ... write image data to dmabuf
 msg->dmabuf = dmabuf;
 
-// Publish message
+// Publish message (zero-copy intra-process)
 pub->publish(std::move(msg));
 ```
-</details>
 
-For more details, check out the documentation at [qualcomm-qrb-ros.github.io](https://qualcomm-qrb-ros.github.io/).
+---
 
-## Supported Types
+## 👨‍💻 Build from source
 
-The following table lists the currently supported types:
+Source is located at `sources/quic-qrb-ros/qrb_ros_transport/` in the workspace.
 
-| QRB ROS Transport Type          | ROS Interfaces          |
-| ------------------------------- | ----------------------- |
-| [qrb_ros::transport::type::Image](./qrb_ros_transport_image_type/include/qrb_ros_transport_image_type/image.hpp) | [sensor_msgs::msg::Image](https://github.com/ros2/common_interfaces/blob/rolling/sensor_msgs/msg/Image.msg) |
-| [qrb_ros::transport::type::Imu](./qrb_ros_transport_imu_type/include/qrb_ros_transport_imu_type/imu.hpp) | [sensor_msgs::msg::Imu](https://github.com/ros2/common_interfaces/blob/rolling/sensor_msgs/msg/Imu.msg) |
-| [qrb_ros::transport::type::PointCloud2](./qrb_ros_transport_point_cloud2_type/include/qrb_ros_transport_point_cloud2_type/point_cloud2.hpp) | [sensor_msgs::msg::PointCloud2](https://github.com/ros2/common_interfaces/blob/rolling/sensor_msgs/msg/PointCloud2.msg) |
+```bash
+cd build-utils/ubuntu/
+python3 build.py --gen-debians --package ros-jazzy-qrb-ros-transport-image-type
+python3 build.py --gen-debians --package ros-jazzy-qrb-ros-transport-point-cloud2-type
+```
 
-## Contributing
+Built `.deb` files are output to:
 
-We would love to have you as a part of the QRB ROS community. Whether you are helping us fix bugs, proposing new features, improving our documentation, or spreading the word, please refer to our [contribution guidelines](./CONTRIBUTING.md) and [code of conduct](./CODE_OF_CONDUCT.md).
+```
+<workspace>/debian_packages/oss/ros-jazzy-qrb-ros-transport-image-type/
+<workspace>/debian_packages/oss/ros-jazzy-qrb-ros-transport-point-cloud2-type/
+```
 
-- Bug report: If you see an error message or encounter failures, please create a [bug report](../../issues)
-- Feature Request: If you have an idea or if there is a capability that is missing and would make development easier and more robust, please submit a [feature request](../../issues)
+### Build dependencies
 
-## Authors
+| Package | Source |
+| ------- | ------ |
+| lib_mem_dmabuf | [github.com/qualcomm-qrb-ros/lib_mem_dmabuf](https://github.com/qualcomm-qrb-ros/lib_mem_dmabuf) |
 
-* **Peng Wang** - *Maintainer* - [@penww](https://github.com/penww)
+## 📜 License
 
-See also the list of [contributors](https://github.com/your/project/contributors) who participated in this project.
-
-## License
-
-Project is licensed under the [BSD-3-Clause License](https://spdx.org/licenses/BSD-3-Clause.html). See [LICENSE](./LICENSE) for the full license text.
+Project is licensed under the [BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html) License.
