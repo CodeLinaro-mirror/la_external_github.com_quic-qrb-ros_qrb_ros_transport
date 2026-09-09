@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Qualcomm Innovation Center, Inc. All rights reserved.
+// Copyright (c) Qualcomm Technologies, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
 #ifndef QRB_ROS_TRANSPORT_POINT_CLOUD2_TYPE__POINT_CLOUD2_HPP_
